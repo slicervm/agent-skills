@@ -54,6 +54,14 @@ Single-node and HA K3s provisioning with `k3sup` / `k3sup-pro`, using either:
 - remote install from your machine (`--host` / `--user`, typically `ubuntu`)
 - Slicer VM flows and SSH setup for API-launched guests
 
+### record-narrated-demo
+
+`skills/record-narrated-demo`
+
+Record a browser, graphical Linux application or terminal in a headless Slicer
+microVM. Add an English voiceover with Kokoro stock voices and optional captions,
+then copy the finished MP4 back to the host.
+
 ## Installation
 
 ### npx (recommended — works with 40+ agents)
@@ -74,6 +82,7 @@ This installs the skills into whichever AI coding agents you have (Claude Code, 
 /plugin install use-docker@slicer
 /plugin install use-s3-rustfs@slicer
 /plugin install use-k3sup@slicer
+/plugin install record-narrated-demo@slicer
 ```
 
 Install only the plugin skills you need; `use-s3-rustfs`, `use-slicer-worktrees`, and `use-slicer-proxy` all assume `use-slicer` is also installed.
@@ -91,6 +100,10 @@ cp -r agent-skills/skills/use-slicer .cursor/skills/    # Cursor
 ```
 
 ## Example Prompts
+
+```
+Record a 30-second walkthrough of my web app in a headless Slicer VM with a British English voiceover and captions.
+```
 
 ```
 Launch a Slicer VM and run my test suite inside it
