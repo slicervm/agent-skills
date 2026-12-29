@@ -1,6 +1,6 @@
 ---
 name: use-slicer
-description: Creates and manages Slicer Linux microVMs on macOS and Linux hosts, including startup, status checks, shutdown, relaunch, and disk forks. Use for declarative project workspaces with slicer workspace, sandboxed builds, E2E tests, Docker, headless browser and DOM rendering, CI, isolated development, and offline VMs.
+description: Creates and manages Slicer Linux microVMs on macOS and Linux hosts, including startup, status checks, shutdown, relaunch, and disk forks. Use for declarative project workspaces with slicer workspace, sandboxed builds, E2E tests, Docker, headless browser and DOM capture with Chrome, Chromium, or Firefox, WebGL screenshots, X11 desktop control, CI, isolated development, and offline VMs.
 allowed-tools: Bash
 ---
 
@@ -92,8 +92,8 @@ Deeper material is split into reference files — read the relevant one when a t
 - [references/interactive-tui.md](references/interactive-tui.md) — driving interactive TUIs and coding agents (guest tmux via exec, or host tmux + vm shell)
 - [references/networking.md](references/networking.md) — Linux bridge, isolated, and macvtap networking; per-VM offline selection on Linux and macOS
 - [references/offline-vms.md](references/offline-vms.md) — macOS and Linux no-NIC VMs, online preparation, and offline cold forks
-- [references/headless-browser.md](references/headless-browser.md) — render post-JavaScript DOM and screenshots with a lean, real browser inside a VM
-- [references/headless-x11.md](references/headless-x11.md) — run X11 applications headlessly with Xvfb and capture terminal video with ffmpeg (Slicer for Mac and Slicer for Linux)
+- [references/headless-browser.md](references/headless-browser.md) — capture screenshots and rendered HTML with Firefox, Chrome, or Chromium, including WebGL on CPU-only VMs
+- [references/headless-x11.md](references/headless-x11.md) — use Xvfb for desktop control, VNC access, and screen recording inside a VM
 - [references/vm-names-and-tags.md](references/vm-names-and-tags.md) — friendly CLI names, canonical hostnames, mutable tags, and raw API lookup
 - [references/agent-sandboxes.md](references/agent-sandboxes.md) — coding-agent sandbox detail
 - [references/cold-forking.md](references/cold-forking.md) — create a disk commit and fork VMs from it
@@ -652,6 +652,8 @@ Companion skills cover Slicer features in depth — load them when a task calls 
 
 - **`use-slicer-worktrees`** — get a git worktree or repository into a VM with a working, self-contained `.git`, then pull commits back. Prefer agent `--worktree`; use `slicer wt push` / `pull` / `list` for manual VM flows.
 - **`use-slicer-proxy`** — filter, audit, and inject secrets into HTTP(S) egress from VMs with Slicer Proxy: default-deny allow rules, credential injection (Bearer, Basic, OAuth), and audit / passthrough modes, on Linux and macOS.
+- **`use-blood-browser`** — capture static and animated pages, extract Markdown, or drive Blood Browser via its CLI or Puppeteer.
+- **`record-narrated-demo`** — record an application, browser, or terminal on a virtual display with a voiceover and optional captions.
 - **`use-xvfb-terminal-recording`** — record a terminal/TUI (coding agent) demo as a real video with Xvfb + xterm + ffmpeg inside a VM; clean ordering, MAD trimming (ships `scripts/mad_trim.py`), and delivery.
 - **`use-dual-terminal-race`** — record two agents racing the same task side by side: one agent per fresh VM, each bridged into a host xterm on a host Xvfb display.
 - **`use-k3s`** — single-node local K3s with k3sup: no traefik, svclb LoadBalancer, kubeconfig merged into `~/.kube/config`, nginx smoke test via 127.0.0.1.

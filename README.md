@@ -18,6 +18,11 @@ VMs, running commands, copying files, port forwarding, agent sandboxes, and more
 
 Works from macOS (via slicer-mac) and Linux hosts.
 
+Use the [headless browser guide](skills/use-slicer/references/headless-browser.md)
+to capture screenshots and rendered HTML with Firefox, Google Chrome, or
+Chromium, including WebGL on CPU-only VMs. For desktop interaction and
+optional VNC access, follow the [X11 walkthrough](https://docs.slicervm.com/examples/agent-desktop/).
+
 ### use-slicer-worktrees
 
 `skills/use-slicer-worktrees`
@@ -29,6 +34,15 @@ Move a git worktree or repository into a Slicer microVM with a working, self-con
 `skills/use-slicer-proxy`
 
 Filter, audit, and inject secrets into HTTP(S) egress from Slicer microVMs with Slicer Proxy. Covers default-deny allow rules (host / path / method / port / TTL), credential injection (Bearer, Basic, and OAuth for Claude/Codex/Copilot/xAI), audit mode for path discovery, and TCP passthrough — on both Linux and macOS.
+
+### use-blood-browser
+
+`skills/use-blood-browser`
+
+Run [Blood Browser](https://bloodbrowser.context.dev/) in a Slicer microVM to
+take screenshots, extract Markdown, and interact with pages using JavaScript.
+Includes capture settings for animated pages and a Puppeteer example that
+connects to a background CDP server.
 
 ### use-docker
 
@@ -79,13 +93,14 @@ This installs the skills into whichever AI coding agents you have (Claude Code, 
 /plugin install use-slicer@slicer
 /plugin install use-slicer-worktrees@slicer
 /plugin install use-slicer-proxy@slicer
+/plugin install use-blood-browser@slicer
 /plugin install use-docker@slicer
 /plugin install use-s3-rustfs@slicer
 /plugin install use-k3sup@slicer
 /plugin install record-narrated-demo@slicer
 ```
 
-Install only the plugin skills you need; `use-s3-rustfs`, `use-slicer-worktrees`, and `use-slicer-proxy` all assume `use-slicer` is also installed.
+Install `use-slicer` alongside `use-blood-browser`, `use-s3-rustfs`, `use-slicer-worktrees`, or `use-slicer-proxy`.
 Claude Code exposes plugin skills under their plugin namespace, for example `/use-slicer:use-slicer`.
 
 ### Manual
@@ -131,6 +146,14 @@ Lock down a VM's egress so it can only reach the npm registry
 
 ```
 Save a disk commit of my VM so I can start a fresh VM for each job
+```
+
+```
+Use Blood Browser in a Slicer VM to open the OpenFaaS dialog on slicervm.com and bring back a screenshot
+```
+
+```
+Use Google Chrome in a Slicer VM to capture my dashboard once the chart has drawn. Save the screenshot and rendered HTML.
 ```
 
 ## What is Slicer?

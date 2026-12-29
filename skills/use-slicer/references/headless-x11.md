@@ -4,8 +4,16 @@ Run graphical applications, capture terminal output as video, or drive a
 display server in Slicer for Mac and Slicer for Linux without a physical
 monitor. Works identically on both platforms — the VM is the display host.
 
-For the full agent-demo recording workflows, use the dedicated skills:
+For browser screenshots or DOM tests without a desktop, see
+[headless browsers](headless-browser.md). For mouse and keyboard control,
+follow the [Slicer desktop walkthrough](https://docs.slicervm.com/examples/agent-desktop/).
+It covers an authenticated Xvfb display, Firefox, `xdotool`, and optional
+password-protected VNC over a loopback forward.
 
+Choose the recording skill that fits the task.
+
+- **`record-narrated-demo`** — record an application, browser, or terminal
+  and add a voiceover and optional captions.
 - **`use-xvfb-terminal-recording`** — record a terminal/TUI (coding agent)
   demo inside a single VM, with the clean ordering, MAD trimming, and
   delivery flow (ships `scripts/mad_trim.py`).
