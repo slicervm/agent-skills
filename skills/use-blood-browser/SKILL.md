@@ -115,7 +115,9 @@ and reuse a known Blood Browser session if appropriate. To start your own,
 use `serve --cdp` (plain `serve` starts the rendering API). Save the exec ID.
 
 ```bash
-EX=$(slicer vm bg exec "$VM_NAME" --json -- "$BB" serve --cdp --host=127.0.0.1 --port=9222 | jq -er .exec_id)
+set -o pipefail
+EX=$(slicer vm bg exec "$VM_NAME" --json -- "$BB" serve --cdp --host=127.0.0.1 --port=9222 \
+  | jq -er '.exec_id | select(type == "string" and length > 0)') || exit 1
 slicer vm exec "$VM_NAME" -- curl -fsS --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:9222/json/version
 ```
 
