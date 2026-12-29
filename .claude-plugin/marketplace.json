@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-marketplace.json",
   "name": "slicer",
-  "description": "SlicerVM skills for Claude Code: Linux microVM workflows, git worktrees in VMs, Docker, filtered egress proxy, RustFS S3-compatible storage, k3sup Kubernetes provisioning, and narrated demos.",
+  "description": "SlicerVM skills for Claude Code: Linux microVM workflows, git worktrees in VMs, Blood Browser, Docker, filtered egress proxy, RustFS S3-compatible storage, k3sup Kubernetes provisioning, and narrated demos.",
   "owner": {
     "name": "SlicerVM"
   },
@@ -46,6 +46,20 @@
       "repository": "https://github.com/slicervm/agent-skills",
       "license": "MIT",
       "keywords": ["slicer", "proxy", "egress", "secrets", "security", "microvm", "firewall"],
+      "strict": false
+    },
+    {
+      "name": "use-blood-browser",
+      "source": "./",
+      "skills": ["./skills/use-blood-browser"],
+      "description": "Run Blood Browser in a Slicer microVM for screenshots, Markdown extraction, JavaScript interactions, and Puppeteer automation over CDP.",
+      "author": {
+        "name": "SlicerVM"
+      },
+      "homepage": "https://github.com/slicervm/agent-skills",
+      "repository": "https://github.com/slicervm/agent-skills",
+      "license": "MIT",
+      "keywords": ["slicer", "blood-browser", "puppeteer", "cdp", "screenshots"],
       "strict": false
     },
     {

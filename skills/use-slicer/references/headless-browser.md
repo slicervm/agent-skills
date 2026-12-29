@@ -1,15 +1,34 @@
 # Headless browser and DOM rendering
 
-Use a real browser when a task needs JavaScript execution, DOM/layout fidelity,
-or screenshot evidence inside a SlicerVM. Keep browser installations in a
-disposable VM unless they are intentionally part of a reusable image.
+Run these commands on the host from the `use-slicer` skill directory. Set
+`VM_NAME` to a disposable Ubuntu VM. Check what is installed before adding
+packages. The URL must be reachable from the guest. For a local app, run its
+server inside the VM and use its guest-local port. The BiDi example uses
+`jq` on the host to save a background job ID.
 
-## Choose the smallest suitable route
+## Choose a browser
+
+- Use the requested browser for compatibility checks. [Google Chrome and
+  Chromium](#google-chrome-and-chromium) can render WebGL on the CPU.
+- Use [Firefox](#lean-default-official-firefox) for a small install and
+  WebDriver BiDi when you need the rendered DOM without Node.js.
+- For quick screenshots, Markdown, or scripted clicks, see the companion
+  `use-blood-browser` skill. It covers animated pages and Puppeteer over CDP.
+- For native windows, desktop input, or VNC, use [headless X11](headless-x11.md)
+  and the [desktop walkthrough](https://docs.slicervm.com/examples/agent-desktop/).
+  A headless browser alone needs no X server.
+
+For live dashboards and continuous animation, wait for the content you need.
+Use a visible result or an application signal set after drawing. A canvas
+element, a completed navigation, or an idle network alone cannot establish
+that the right frame was captured. Inspect the PNG and check a known DOM value.
+
+## Disk usage
 
 | Route | Clean disk delta | Use when |
 |---|---:|---|
 | Official Firefox + WebDriver BiDi | 378.8 MiB | Engine-neutral DOM and screenshot evidence; lean default |
-| Playwright Chromium headless shell + minimal libraries | 544.8 MiB | Chromium-specific rendering or direct `--dump-dom` |
+| Playwright Chromium headless shell + minimal libraries | 544.8 MiB | Chromium-specific rendering with a smaller install |
 | Playwright Chromium + `install-deps` | 651.0 MiB | Convenience matters more than footprint |
 
 These figures were measured in fresh Ubuntu 24.04 arm64 SlicerVMs on
@@ -22,86 +41,69 @@ upstream project is archived. It is not a comparable modern-browser result.
 
 ## Lean default: official Firefox
 
-Install Mozilla's official arm64 build as the guest user and only its required
-Ubuntu runtime libraries. The Mozilla redirect selects the current stable
-release:
+Download Mozilla's stable build for the guest architecture. The packages
+below cover Ubuntu 22.04 and 24.04.
 
 ```bash
-slicer vm exec "$VM_NAME" --cwd /home/ubuntu \
-  --env HOME=/home/ubuntu -- \
-  "curl -fsSL \
-     'https://download.mozilla.org/?product=firefox-latest&os=linux64-aarch64&lang=en-US' \
-     -o /tmp/firefox.tar.xz && \
-   tar -xJf /tmp/firefox.tar.xz && rm /tmp/firefox.tar.xz"
-
-slicer vm exec "$VM_NAME" --uid 0 -- \
-  "DEBIAN_FRONTEND=noninteractive apt-get update && \
-   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-     libgtk-3-0t64 libasound2t64 fonts-liberation libx11-xcb1"
+slicer vm bg exec "$VM_NAME" --uid 0 --follow -- bash -ec '
+  apt-get update -qq
+  suffix=
+  if apt-cache show libasound2t64 >/dev/null 2>&1; then suffix=t64; fi
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    curl xz-utils "libgtk-3-0$suffix" "libasound2$suffix" libx11-xcb1 libdbus-glib-1-2 fonts-liberation
+'
+slicer vm bg exec "$VM_NAME" --cwd /home/ubuntu --follow -- bash -ec '
+  case "$(uname -m)" in
+    x86_64) os=linux64 ;;
+    aarch64) os=linux64-aarch64 ;;
+    *) echo "Unsupported guest architecture" >&2; exit 1 ;;
+  esac
+  curl -fsSL "https://download.mozilla.org/?product=firefox-latest&os=$os&lang=en-US" \
+    -o /tmp/firefox.tar.xz
+  tar -xJf /tmp/firefox.tar.xz
+  rm /tmp/firefox.tar.xz
+'
 ```
 
-For x86-64, change `linux64-aarch64` to `linux64`. Package names above are for
-Ubuntu 24.04; inspect `ldd /home/ubuntu/firefox/firefox` and use the local
-distribution's equivalent packages elsewhere.
-
-For a screenshot with an exact viewport, Firefox's CLI is enough for
-simple pages or localhost dev servers where assets are already local:
+Use Firefox's CLI for a screenshot of a simple page.
 
 ```bash
 URL=http://127.0.0.1:8080/
 
-slicer vm exec "$VM_NAME" --uid 0 -- \
-  "install -d -o 1000 -g 1000 /tmp/firefox-profile"
-
-slicer vm exec "$VM_NAME" --cwd /home/ubuntu -- \
-  "env -u DISPLAY MOZ_HEADLESS=1 MOZ_WEBRENDER=0 LIBGL_ALWAYS_SOFTWARE=1 \
-     /home/ubuntu/firefox/firefox \
-       --headless --no-remote --profile /tmp/firefox-profile \
-       --window-size 1280,720 --screenshot /tmp/page.png '$URL'"
+slicer vm exec "$VM_NAME" -- mkdir -p /tmp/firefox-profile
+slicer vm exec "$VM_NAME" --shell="" -- \
+  env -u DISPLAY MOZ_HEADLESS=1 MOZ_WEBRENDER=0 LIBGL_ALWAYS_SOFTWARE=1 \
+  /home/ubuntu/firefox/firefox --headless --no-remote --profile /tmp/firefox-profile \
+  --window-size 1280,720 --screenshot /tmp/page.png "$URL"
 
 slicer vm cp "$VM_NAME":/tmp/page.png ./page.png
 ```
 
-**`--screenshot` fires before images finish loading.** The CLI flag waits
-for the DOM `load` event but does not wait for images, fonts, or lazy
-assets to finish downloading. On localhost pages with no external assets
-this is fine. On external sites with images, SVGs, or fonts loaded over
-the network, the screenshot may capture a partially-rendered page with
-missing graphics. There is no `--delay` or `--wait` flag on the Firefox
-CLI to work around this.
-
-When full asset rendering matters, use the WebDriver BiDi route below —
-`browsingContext.navigate` with `wait: "complete"` plus a short delay
-before `captureScreenshot` ensures images have loaded.
-
-Firefox's CLI does not have a `--dump-dom` switch. For both the
-post-JavaScript DOM and a screenshot with fully-loaded assets, run its
-built-in WebDriver BiDi server on loopback. The skill ships a Node.js
-client (`scripts/firefox-bidi.mjs`); check `node --version` first — not
-all slicer images include Node (Ubuntu 22.04 x86_64 images do not). When
-Node is unavailable, the same BiDi protocol works from Python using only
-the standard library (`scripts/firefox-bidi.py`).
+The CLI can capture a page before late images or fonts appear. For both
+rendered HTML and a screenshot, use WebDriver BiDi on a free loopback
+port. The clients wait for navigation to complete. The Python client
+allows three extra seconds for assets. Check dynamic results explicitly.
+Choose Python 3 (standard library only) or Node.js with a global `WebSocket`.
 
 ```bash
 # Node.js client (when node is available):
-slicer vm cp skills/use-slicer/scripts/firefox-bidi.mjs \
+slicer vm cp scripts/firefox-bidi.mjs \
   "$VM_NAME":/tmp/firefox-bidi.mjs
 
 # Python stdlib client (no Node.js required):
-slicer vm cp skills/use-slicer/scripts/firefox-bidi.py \
+slicer vm cp scripts/firefox-bidi.py \
   "$VM_NAME":/tmp/firefox-bidi.py
 
-slicer vm bg exec "$VM_NAME" --cwd /home/ubuntu \
+FF=$(slicer vm bg exec "$VM_NAME" --json --cwd /home/ubuntu \
   --shell=/bin/bash -- \
   "mkdir -p /tmp/firefox-profile && \
    env -u DISPLAY MOZ_HEADLESS=1 MOZ_WEBRENDER=0 LIBGL_ALWAYS_SOFTWARE=1 \
      /home/ubuntu/firefox/firefox \
        --headless --no-remote --profile /tmp/firefox-profile \
-       --remote-debugging-port 9222 about:blank"
+       --remote-debugging-port 9222 about:blank" | jq -er .exec_id)
 
 # Wait for the debugging port to be ready.
-slicer vm exec "$VM_NAME" -- \
-  "ss -tlnp | grep 9222"
+slicer vm exec "$VM_NAME" -- 'timeout 10 bash -c "until ss -ltn | grep -q :9222; do sleep 0.1; done"'
 
 # Capture with whichever client is available:
 slicer vm exec "$VM_NAME" -- \
@@ -116,24 +118,63 @@ slicer vm cp "$VM_NAME":/tmp/page.png ./page.png
 slicer vm cp "$VM_NAME":/tmp/page.dom.html ./page.dom.html
 ```
 
-The script ends the BiDi session, but Firefox may keep the dedicated browser
-process alive. Check `slicer vm bg info`, kill it if it remains running, then
-remove the completed background record. The debugging endpoint has no
-authentication, so leave it bound to loopback and do not port-forward it.
+The script ends the BiDi session. If Firefox is still running, stop the
+job you started with `slicer vm bg kill "$VM_NAME" "$FF" --signal TERM`.
+Confirm exit with `slicer vm bg info "$VM_NAME" "$FF"`, then run
+`slicer vm bg remove "$VM_NAME" "$FF"`. Keep the unauthenticated endpoint
+on guest loopback. Stop Firefox before reusing port 9222 for another browser.
 
-## Chromium-specific route
+## Google Chrome and Chromium
 
-Install the headless shell as the guest user:
+The [capture script](../scripts/chromium-capture.mjs) uses Playwright to
+launch one browser, save the rendered HTML and a 1280×720 PNG, and close
+the browser even if a check fails. Run as the guest user with the browser
+sandbox enabled. Check for current Node.js LTS and npm in the VM first.
+If missing, run `slicer vm bg exec "$VM_NAME" --uid 0 --follow -- arkade system install node`.
 
 ```bash
-slicer vm exec "$VM_NAME" --cwd /home/ubuntu \
-  --env HOME=/home/ubuntu -- \
-  "npx --yes playwright install chromium-headless-shell"
+DIR=/home/ubuntu/browser
+slicer vm bg exec "$VM_NAME" --follow -- npm install --prefix "$DIR" \
+  --ignore-scripts --no-fund --no-audit playwright
+slicer vm cp scripts/chromium-capture.mjs "$VM_NAME:$DIR/chromium-capture.mjs"
 ```
 
-For the lean variant, inspect the downloaded binary with `ldd` and install only
-the missing libraries. For Playwright headless shell 151.0.7922.34 on Ubuntu
-24.04 arm64, this tested set was sufficient:
+Choose one of the following installations. Keep the same `DIR` and `ENGINE`
+for capture. The Chromium headless shell and branded Google Chrome are
+[separate Playwright targets](https://playwright.dev/docs/browsers).
+
+### Google Chrome stable on Ubuntu amd64
+
+Check `slicer vm exec "$VM_NAME" -- google-chrome --version` first. Install
+Google's amd64 package only if missing on an amd64 guest.
+
+```bash
+ENGINE=chrome
+slicer vm bg exec "$VM_NAME" --uid 0 --follow -- bash -ec '
+  test "$(dpkg --print-architecture)" = amd64
+  deb=$(mktemp --suffix=.deb)
+  trap "rm -f $deb" EXIT
+  curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o "$deb"
+  apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    "$deb" fonts-liberation
+'
+```
+
+### Playwright Chromium on Ubuntu amd64 or arm64
+
+Use the installed Playwright CLI to fetch the matching headless shell and
+its OS dependencies. The default Ubuntu guest user has sudo access.
+
+```bash
+ENGINE=chromium
+slicer vm bg exec "$VM_NAME" --cwd "$DIR" --follow -- \
+  ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+```
+
+For a smaller installation, omit `--with-deps` and install only the missing
+libraries. For Playwright headless shell 151.0.7922.34 on Ubuntu 24.04 arm64,
+this tested set was sufficient.
 
 ```bash
 slicer vm exec "$VM_NAME" --uid 0 -- \
@@ -144,41 +185,42 @@ slicer vm exec "$VM_NAME" --uid 0 -- \
      libxkbcommon0 libasound2t64 libatspi2.0-0t64 fonts-liberation"
 ```
 
-For a broader, version-tolerant installation, use Playwright's dependency
-installer instead. It installs substantially more packages, including Xvfb:
+### Capture the page
+
+Pass a URL and optionally a unique CSS selector to wait for. Use
+`--shell=""` to preserve query strings and quoted selectors.
 
 ```bash
-slicer vm exec "$VM_NAME" --uid 0 --cwd /root \
-  --env DEBIAN_FRONTEND=noninteractive -- \
-  "npx --yes playwright install-deps chromium"
+URL=https://slicervm.com/
+slicer vm exec "$VM_NAME" --cwd "$DIR" --shell="" -- \
+  node chromium-capture.mjs "$ENGINE" "$URL" h1 &&
+  slicer vm cp "$VM_NAME:$DIR/page.png" ./page.png &&
+  slicer vm cp "$VM_NAME:$DIR/page.dom.html" ./page.dom.html
 ```
 
-Render both outputs directly:
+### WebGL on a CPU-only VM
+
+For trusted content, opt into [SwiftShader](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/swiftshader.md)
+with `SWIFTSHADER=1`. This runs shaders on the CPU with lower security
+guarantees. The script checks WebGL 2 on a blank page and prints the renderer.
+Check for `SwiftShader`, then verify the application itself. Replace the
+example URL and selector with the app's own readiness signal.
 
 ```bash
 URL=http://127.0.0.1:8080/
-
-slicer vm exec "$VM_NAME" -- \
-  "BROWSER=\$(find /home/ubuntu/.cache/ms-playwright \
-      -type f -path '*/chrome-linux/headless_shell' -print -quit); \
-   test -n \"\$BROWSER\"; \
-   env -u DISPLAY \"\$BROWSER\" \
-      --headless --no-sandbox --disable-gpu \
-      --window-size=1280,720 \
-      --dump-dom --screenshot=/tmp/page.png \
-      '$URL' > /tmp/page.dom.html"
-
-slicer vm cp "$VM_NAME":/tmp/page.png ./page.png
-slicer vm cp "$VM_NAME":/tmp/page.dom.html ./page.dom.html
+slicer vm exec "$VM_NAME" --cwd "$DIR" --env SWIFTSHADER=1 --shell="" -- \
+  node chromium-capture.mjs "$ENGINE" "$URL" '[data-ready="true"]' &&
+  slicer vm cp "$VM_NAME:$DIR/page.png" ./chart.png &&
+  slicer vm cp "$VM_NAME:$DIR/page.dom.html" ./chart.dom.html
 ```
 
-`--no-sandbox` refers to Chromium's process sandbox. Use it only inside the
-already isolated disposable VM. GPU, Vulkan, EGL, or VAAPI warnings are normal
-without a GPU; judge success by the exit status and output files.
+Each run reuses the output paths. Only copy results from a successful run.
+For repeated interactions, keep one browser open and put actions and
+assertions before the screenshot. Keep the `finally` block for cleanup.
 
 ## Clean and measure
 
-Reclaim transient data while retaining the browser and runtime libraries:
+On a disposable VM only, reclaim transient data before measuring disk usage.
 
 ```bash
 slicer vm exec "$VM_NAME" --uid 0 -- \
