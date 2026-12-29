@@ -94,13 +94,13 @@ slicer vm cp scripts/firefox-bidi.mjs \
 slicer vm cp scripts/firefox-bidi.py \
   "$VM_NAME":/tmp/firefox-bidi.py
 
-FF=$(slicer vm bg exec "$VM_NAME" --json --cwd /home/ubuntu \
-  --shell=/bin/bash -- \
-  "mkdir -p /tmp/firefox-profile && \
-   env -u DISPLAY MOZ_HEADLESS=1 MOZ_WEBRENDER=0 LIBGL_ALWAYS_SOFTWARE=1 \
-     /home/ubuntu/firefox/firefox \
-       --headless --no-remote --profile /tmp/firefox-profile \
-       --remote-debugging-port 9222 about:blank" | jq -er .exec_id)
+slicer vm exec "$VM_NAME" -- mkdir -p /tmp/firefox-profile
+set -o pipefail
+FF=$(slicer vm bg exec "$VM_NAME" --json -- \
+  env -u DISPLAY MOZ_HEADLESS=1 MOZ_WEBRENDER=0 LIBGL_ALWAYS_SOFTWARE=1 \
+  /home/ubuntu/firefox/firefox --headless --no-remote --profile /tmp/firefox-profile \
+  --remote-debugging-port 9222 about:blank \
+  | jq -er '.exec_id | select(type == "string" and length > 0)') || exit 1
 
 # Wait for the debugging port to be ready.
 slicer vm exec "$VM_NAME" -- 'timeout 10 bash -c "until ss -ltn | grep -q :9222; do sleep 0.1; done"'
